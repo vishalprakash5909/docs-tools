@@ -1,0 +1,30 @@
+# Docs Tools: quick upload (photos -> one PDF), emergency sheets, reminders and email sharing for Family Docs (Paperless).
+# Start: /Volumes/Expansion/vault/bin/with-secrets apps/family-docs shared/telegram -- docker compose up -d --build
+# Uses vault apps/family-docs: ADMIN_BOOT_PASSWORD (Paperless API), SMTP_PASSWORD (Gmail app password); shared/telegram for the reminder digest.
+name: ${APP_NAME}
+services:
+  app:
+    build: ./src
+    container_name: ${APP_NAME}
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    ports:
+      - "127.0.0.1:${PORT}:8000"
+    environment:
+      TZ: ${TZ}
+      PAPERLESS_URL: ${PAPERLESS_URL}
+      DOCS_PUBLIC_URL: ${DOCS_PUBLIC_URL}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?start with vault/bin/with-secrets apps/family-docs shared/telegram -- docker compose up -d --build}
+      ADMIN_BOOT_PASSWORD: ${ADMIN_BOOT_PASSWORD:?missing}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ${VOL1}/security/access/compiled:/access:ro       # who may open what + Cloudflare team/audience (same source as the dashboard)
+      - ${VOL1}/media/family-docs/tools:/data              # emergency sheets, share log, reminder state
+      - ${VOL1}/logs/apps/${APP_NAME}:/var/log/app
+      - ${VOL1}/logs/heartbeat:/heartbeat
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)\""]
+      interval: 30s
+      timeout: 5s
